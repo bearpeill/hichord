@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>HiChord Web Approximation</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0f0f12;
+    color: #e0e0e0;
+    font-family: system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+  }
+  .container { width: 100%; max-width: 480px; padding: 16px; }
+  h1 { text-align: center; font-size: 1.3rem; margin-bottom: 8px; color: #8f8; }
+  .subtitle { text-align: center; font-size: 0.85rem; color: #aaa; margin-bottom: 20px; }
+
+  /* Device mockup */
+  .device {
+    background: linear-gradient(145deg, #2a2a2e, #1a1a1e);
+    border-radius: 18px;
+    padding: 18px 16px 22px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08);
+    border: 1px solid #333;
+    position: relative;
+  }
+  .device.aluminum { background: linear-gradient(145deg, #3a3a3e, #252528); }
+
+  .top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 14px;
+  }
+  .speaker {
+    width: 70px; height: 70px;
+    background: #111;
+    border-radius: 50%;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 3px;
+    padding: 10px;
+  }
+  .speaker span {
+    background: #333;
+    border-radius: 50%;
+  }
+  .oled {
+    background: #0a0a0a;
+    border: 2px solid #222;
+    border-radius: 6px;
+    width: 110px; height: 52px;
+    padding: 6px;
+    font-family: monospace;
+    font-size: 11px;
+    color: #8f8;
+    line-height: 1.3;
+    overflow: hidden;
+  }
+  .func-btns {
+    display: flex;
+    gap: 6px;
+  }
+  .func {
+    width: 36px; height: 28px;
+    border-radius: 6px;
+    border: none;
+    font-size: 14px;
+    cursor: pointer;
+    color: #111;
+    font-weight: bold;
+  }
+  .func.key { background: #ccc; }
+  .func.wave { background: #e8c547; }
+  .func.clock { background: #e85a4f; }
+
+  .main-area {
+    display: flex;
+    gap: 12px;
+  }
+  .joystick-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .joystick {
+    width: 64px; height: 64px;
+    background: #222;
+    border-radius: 50%;
+    border: 3px solid #444;
+    position: relative;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .joy-knob {
+    width: 28px; height: 28px;
+    background: #ddd;
+    border-radius: 50%;
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    pointer-events: none;
+  }
+  .vol-label { font-size: 10px; color: #888; }
+  .volume {
+    width: 60px;
+    accent-color: #8f8;
+  }
+
+  .chord-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .chord-btn {
+    background: #f0ece4;
+    border: none;
+    border-radius: 6px;
+    color: #222;
+    font-weight: 600;
+    font-size: 13px;
+    height: 42px;
+    cursor: pointer;
+    transition: transform 0.05s, background 0.1s;
+    user-select: none;
+  }
+  .chord-btn:active, .chord-btn.active {
+    background: #c8e6c9;
+    transform: scale(0.96);
+  }
+  .chord-btn.short { height: 34px; font-size: 12px; }
+  .chord-btn.wide { grid-column: span 1; }
+
+  /* Layout of 7 buttons to roughly match HiChord */
+  .chord-btn:nth-child(1) { grid-column: 1; }
+  .chord-btn:nth-child(2) { grid-column: 2; }
+  .chord-btn:nth-child(3) { grid-column: 3; }
+  .chord-btn:nth-child(4) { grid-column: 4; }
+  .chord-btn:nth-child(5) { grid-column: 1 / 3; height: 38px; }
+  .chord-btn:nth-child(6) { grid-column: 3; height: 38px; }
+  .chord-btn:nth-child(7) { grid-column: 4; height: 38px; }
+
+  .controls {
+    margin-top: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+  }
+  .controls button, .controls select {
+    background: #2a2a30;
+    color: #eee;
+    border: 1px solid #444;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .controls button:hover { background: #3a3a42; }
+  .controls select { padding: 7px 10px; }
+
+  .instructions {
+    margin-top: 24px;
+    background: #1a1a20;
+    border-radius: 12px;
+    padding: 16px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  .instructions h3 { color: #8f8; margin-bottom: 8px; }
+  .instructions ul { padding-left: 18px; margin: 6px 0; }
+  .instructions li { margin-bottom: 4px; }
+  .kbd { background: #333; padding: 1px 6px; border-radius: 4px; font-size: 0.8em; }
+
+  .status {
+    text-align: center;
+    margin-top: 12px;
+    font-size: 0.85rem;
+    color: #8f8;
+    min-height: 1.2em;
+  }
+
+  /* Fullscreen tweaks */
+  :fullscreen .container, :-webkit-full-screen .container {
+    max-width: 520px;
+  }
+  :fullscreen .device, :-webkit-full-screen .device {
+    transform: scale(1.15);
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>HiChord Web Approximation</h1>
+  <p class="subtitle">Browser recreation of the core chord-button concept • Not the official product</p>
+
+  <div class="device" id="device">
+    <div class="top-row">
+      <div class="speaker" id="speaker">
+        <!-- 36 dots -->
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="oled" id="oled">
+        Key: C Maj<br>
+        Chord: I<br>
+        Mode: Chord
+      </div>
+      <div class="func-btns">
+        <button class="func key" title="Key / Scale" id="btnKey">🔑</button>
+        <button class="func wave" title="Wave / Sound" id="btnWave">∿</button>
+        <button class="func clock" title="Mode / Arp / Loop" id="btnMode">⏱</button>
+      </div>
+    </div>
+
+    <div class="main-area">
+      <div class="joystick-area">
+        <div class="joystick" id="joystick">
+          <div class="joy-knob" id="joyKnob"></div>
+        </div>
+        <div class="vol-label">VOL</div>
+        <input type="range" class="volume" id="volume" min="0" max="1" step="0.01" value="0.35">
+      </div>
+
+      <div class="chord-grid" id="chordGrid">
+        <button class="chord-btn" data-degree="1">1</button>
+        <button class="chord-btn" data-degree="2">2</button>
+        <button class="chord-btn" data-degree="3">3</button>
+        <button class="chord-btn" data-degree="4">4</button>
+        <button class="chord-btn short" data-degree="5">5</button>
+        <button class="chord-btn short" data-degree="6">6</button>
+        <button class="chord-btn short" data-degree="7">7</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <select id="keySelect">
+      <option value="0">C</option><option value="1">C#</option><option value="2">D</option>
+      <option value="3">D#</option><option value="4">E</option><option value="5">F</option>
+      <option value="6">F#</option><option value="7">G</option><option value="8">G#</option>
+      <option value="9">A</option><option value="10">A#</option><option value="11">B</option>
+    </select>
+    <select id="scaleSelect">
+      <option value="major">Major</option>
+      <option value="minor">Natural Minor</option>
+      <option value="dorian">Dorian</option>
+      <option value="mixolydian">Mixolydian</option>
+      <option value="pentatonic">Major Pentatonic</option>
+    </select>
+    <button id="fullscreenBtn">Fullscreen</button>
+    <button id="stopAll">Stop All</button>
+  </div>
+
+  <div class="status" id="status">Ready — press a chord button</div>
+
+  <div class="instructions">
+    <h3>How to use this approximation</h3>
+    <ul>
+      <li><strong>Chord buttons (1–7)</strong> — Play the diatonic chord for that scale degree (Nashville Number System). Hold for sustained chord.</li>
+      <li><strong>Joystick</strong> — Drag or click directions while holding a chord:
+        <ul>
+          <li>Up → raise inversion / add higher notes</li>
+          <li>Down → lower inversion</li>
+          <li>Left / Right → change quality (sus, 7th, etc.) or octave shift</li>
+        </ul>
+      </li>
+      <li><strong>🔑 Key button</strong> — Cycles key (or use the dropdown).</li>
+      <li><strong>∿ Wave button</strong> — Cycles waveform (saw / square / triangle / sine).</li>
+      <li><strong>⏱ Mode button</strong> — Cycles: Chord → Arpeggio → Simple Loop.</li>
+      <li><strong>Volume slider</strong> — Master volume.</li>
+      <li><strong>Fullscreen</strong> — Immersive mode (or press <span class="kbd">F</span>).</li>
+      <li><strong>Keyboard shortcuts</strong>: number keys 1–7 = chords, Space = stop, F = fullscreen.</li>
+    </ul>
+    <p style="margin-top:10px;color:#aaa;font-size:0.85em;">
+      This is a fan-made educational approximation using the Web Audio API. 
+      It is <strong>not</strong> the official HiChord product, does not use its firmware, samples, or exact algorithms, and will not sound identical.
+    </p>
+  </div>
+</div>
+
+<script>
+// ========== Audio Context & State ==========
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+let ctx = null;
+let masterGain = null;
+
+const state = {
+  key: 0,               // 0 = C
+  scale: 'major',
+  mode: 'chord',        // chord | arp | loop
+  waveform: 'sawtooth',
+  volume: 0.35,
+  activeNotes: new Map(), // degree -> array of oscillators
+  joystick: { x: 0, y: 0 },
+  inversion: 0,
+  quality: 0,           // 0=triad, 1=7th, 2=sus4, 3=add9
+  octaveShift: 0,
+  loopActive: false,
+  arpTimer: null
+};
+
+const noteNames = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const scaleIntervals = {
+  major:       [0,2,4,5,7,9,11],
+  minor:       [0,2,3,5,7,8,10],
+  dorian:      [0,2,3,5,7,9,10],
+  mixolydian:  [0,2,4,5,7,9,10],
+  pentatonic:  [0,2,4,7,9]
+};
+
+// Chord quality offsets relative to the degree root
+const qualities = [
+  { name: 'triad',  intervals: [0,4,7] },
+  { name: '7th',    intervals: [0,4,7,10] },
+  { name: 'sus4',   intervals: [0,5,7] },
+  { name: 'add9',   intervals: [0,4,7,14] }
+];
+
+function initAudio() {
+  if (ctx) return;
+  ctx = new AudioContext();
+  masterGain = ctx.createGain();
+  masterGain.gain.value = state.volume;
+  masterGain.connect(ctx.destination);
+}
+
+function midiToFreq(midi) {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+function getChordNotes(degree) {
+  const intervals = scaleIntervals[state.scale] || scaleIntervals.major;
+  const rootOffset = intervals[(degree - 1) % intervals.length];
+  const rootMidi = 60 + state.key + rootOffset + state.octaveShift * 12; // around C4
+
+  let chordInts = qualities[state.quality].intervals.slice();
+  // Apply simple inversion
+  for (let i = 0; i < state.inversion; i++) {
+    const first = chordInts.shift();
+    chordInts.push(first + 12);
+  }
+  return chordInts.map(i => rootMidi + i);
+}
+
+function playChord(degree) {
+  initAudio();
+  if (ctx.state === 'suspended') ctx.resume();
+
+  stopChord(degree); // clear previous for this degree
+
+  const notes = getChordNotes(degree);
+  const oscs = [];
+
+  notes.forEach((midi, idx) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = state.waveform;
+    osc.frequency.value = midiToFreq(midi);
+
+    // Gentle envelope
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.18 / notes.length, ctx.currentTime + 0.03);
+    gain.gain.setTargetAtTime(0.12 / notes.length, ctx.currentTime + 0.1, 0.3);
+
+    osc.connect(gain);
+    gain.connect(masterGain);
+    osc.start();
+    oscs.push({ osc, gain });
+  });
+
+  state.activeNotes.set(degree, oscs);
+  updateOLED(degree);
+  document.querySelector(`[data-degree="${degree}"]`)?.classList.add('active');
+}
+
+function stopChord(degree) {
+  const oscs = state.activeNotes.get(degree);
+  if (!oscs) return;
+  const now = ctx ? ctx.currentTime : 0;
+  oscs.forEach(({ osc, gain }) => {
+    try {
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setTargetAtTime(0, now, 0.04);
+      osc.stop(now + 0.15);
+    } catch (e) {}
+  });
+  state.activeNotes.delete(degree);
+  document.querySelector(`[data-degree="${degree}"]`)?.classList.remove('active');
+}
+
+function stopAll() {
+  for (const deg of state.activeNotes.keys()) stopChord(deg);
+  if (state.arpTimer) {
+    clearInterval(state.arpTimer);
+    state.arpTimer = null;
+  }
+  state.loopActive = false;
+  updateOLED();
+  document.getElementById('status').textContent = 'All stopped';
+}
+
+function updateOLED(degree = null) {
+  const keyName = noteNames[state.key];
+  const scaleName = state.scale.charAt(0).toUpperCase() + state.scale.slice(1);
+  let chordLine = degree ? `Chord: ${degree} (${qualities[state.quality].name})` : 'Chord: —';
+  if (state.inversion) chordLine += ` inv${state.inversion}`;
+  document.getElementById('oled').innerHTML =
+    `Key: ${keyName} ${scaleName}<br>${chordLine}<br>Mode: ${state.mode}`;
+}
+
+// ========== UI Wiring ==========
+document.querySelectorAll('.chord-btn').forEach(btn => {
+  const deg = parseInt(btn.dataset.degree);
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (state.mode === 'arp') {
+      startArp(deg);
+    } else {
+      playChord(deg);
+    }
+  });
+  btn.addEventListener('pointerup', e => {
+    if (state.mode === 'chord') stopChord(deg);
+  });
+  btn.addEventListener('pointerleave', e => {
+    if (state.mode === 'chord') stopChord(deg);
+  });
+});
+
+document.getElementById('volume').addEventListener('input', e => {
+  state.volume = parseFloat(e.target.value);
+  if (masterGain) masterGain.gain.value = state.volume;
+});
+
+document.getElementById('keySelect').addEventListener('change', e => {
+  state.key = parseInt(e.target.value);
+  updateOLED();
+});
+document.getElementById('scaleSelect').addEventListener('change', e => {
+  state.scale = e.target.value;
+  updateOLED();
+});
+
+document.getElementById('btnKey').addEventListener('click', () => {
+  state.key = (state.key + 1) % 12;
+  document.getElementById('keySelect').value = state.key;
+  updateOLED();
+});
+document.getElementById('btnWave').addEventListener('click', () => {
+  const waves = ['sawtooth', 'square', 'triangle', 'sine'];
+  const idx = waves.indexOf(state.waveform);
+  state.waveform = waves[(idx + 1) % waves.length];
+  document.getElementById('status').textContent = `Waveform: ${state.waveform}`;
+});
+document.getElementById('btnMode').addEventListener('click', () => {
+  const modes = ['chord', 'arp', 'loop'];
+  const idx = modes.indexOf(state.mode);
+  state.mode = modes[(idx + 1) % modes.length];
+  stopAll();
+  updateOLED();
+  document.getElementById('status').textContent = `Mode: ${state.mode}`;
+});
+
+document.getElementById('stopAll').addEventListener('click', stopAll);
+
+// Joystick
+const joy = document.getElementById('joystick');
+const knob = document.getElementById('joyKnob');
+let joyDragging = false;
+
+function setJoystick(x, y) {
+  // clamp -1..1
+  x = Math.max(-1, Math.min(1, x));
+  y = Math.max(-1, Math.min(1, y));
+  state.joystick = { x, y };
+  knob.style.transform = `translate(calc(-50% + ${x * 18}px), calc(-50% + ${y * 18}px))`;
+
+  // Map to musical parameters
+  state.inversion = Math.round((1 - y) * 1.5);          // 0-3
+  state.quality = Math.round((x + 1) * 1.5);            // 0-3
+  state.octaveShift = y < -0.6 ? -1 : (y > 0.6 ? 1 : 0);
+}
+
+joy.addEventListener('pointerdown', e => {
+  joyDragging = true;
+  joy.setPointerCapture(e.pointerId);
+  updateJoyFromEvent(e);
+});
+joy.addEventListener('pointermove', e => {
+  if (!joyDragging) return;
+  updateJoyFromEvent(e);
+});
+joy.addEventListener('pointerup', e => {
+  joyDragging = false;
+  setJoystick(0, 0);
+});
+function updateJoyFromEvent(e) {
+  const rect = joy.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const x = (e.clientX - cx) / (rect.width / 2);
+  const y = (e.clientY - cy) / (rect.height / 2);
+  setJoystick(x, y);
+}
+
+// Simple Arpeggiator
+function startArp(degree) {
+  stopAll();
+  const notes = getChordNotes(degree);
+  let i = 0;
+  state.arpTimer = setInterval(() => {
+    // play one note briefly
+    initAudio();
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = state.waveform;
+    osc.frequency.value = midiToFreq(notes[i % notes.length]);
+    g.gain.setValueAtTime(0.15, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(); osc.stop(ctx.currentTime + 0.2);
+    i++;
+  }, 180);
+  updateOLED(degree);
+}
+
+// Fullscreen
+document.getElementById('fullscreenBtn').addEventListener('click', () => {
+  const el = document.documentElement;
+  if (!document.fullscreenElement) {
+    el.requestFullscreen?.() || el.webkitRequestFullscreen?.();
+  } else {
+    document.exitFullscreen?.() || document.webkitExitFullscreen?.();
+  }
+});
+
+// Keyboard
+window.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  if (e.key >= '1' && e.key <= '7') {
+    const deg = parseInt(e.key);
+    if (state.mode === 'arp') startArp(deg);
+    else playChord(deg);
+  }
+  if (e.key === ' ' || e.key === 'Escape') stopAll();
+  if (e.key === 'f' || e.key === 'F') document.getElementById('fullscreenBtn').click();
+});
+window.addEventListener('keyup', e => {
+  if (e.key >= '1' && e.key <= '7' && state.mode === 'chord') {
+    stopChord(parseInt(e.key));
+  }
+});
+
+// Init
+updateOLED();
+document.getElementById('status').textContent = 'Click anywhere or press a chord button to start audio';
+</script>
+</body>
+</html>
